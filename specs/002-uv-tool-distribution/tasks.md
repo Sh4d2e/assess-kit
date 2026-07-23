@@ -41,9 +41,9 @@ Single project, additive (per [plan.md](./plan.md) Project Structure):
 **Purpose**: Scaffolding so packaging configuration and dispatch code have
 somewhere to live
 
-- [ ] T001 Create `src/assess_cli/` package directory with empty `__init__.py`, `cli.py`, `_bundled.py` files per [plan.md](./plan.md) Project Structure
-- [ ] T002 [P] Create `tests/packaging/` directory
-- [ ] T003 [P] Add repository `CHANGELOG.md` at repo root with a `## [Unreleased]` section (Keep a Changelog format), supporting US2
+- [X] T001 Create `src/assess_cli/` package directory with empty `__init__.py`, `cli.py`, `_bundled.py` files per [plan.md](./plan.md) Project Structure
+- [X] T002 [P] Create `tests/packaging/` directory
+- [X] T003 [P] Add repository `CHANGELOG.md` at repo root with a `## [Unreleased]` section (Keep a Changelog format), supporting US2
 
 ---
 
@@ -54,16 +54,16 @@ lookup that every user story depends on
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 [P] Configure `[build-system]` in `pyproject.toml`: `requires = ["hatchling", "hatch-vcs"]`, `build-backend = "hatchling.build"` (research.md §2)
-- [ ] T005 [P] Configure `[project]` metadata in `pyproject.toml`: `name = "assess-cli"`, `dynamic = ["version"]`, `requires-python = ">=3.11"`, `dependencies = []`, `description`, `readme` — preserving the existing `[tool.pytest.ini_options]`/`[tool.ruff]` sections from feature 001 unchanged
-- [ ] T006 Configure `[tool.hatch.version]` with `source = "vcs"` in `pyproject.toml` so `assess_cli.__version__` derives from the checked-out Git tag (research.md §3)
-- [ ] T007 Configure `[tool.hatch.build.targets.wheel.force-include]` in `pyproject.toml` mapping repo-root `scripts/` → `assess_cli/scripts` and `templates/` → `assess_cli/templates`, without moving either directory (research.md §2, FR-012)
-- [ ] T008 Add `[project.scripts]` entry `assess = "assess_cli.cli:main"` to `pyproject.toml`
-- [ ] T009 [P] Implement `src/assess_cli/_bundled.py`: resolve the bundled `scripts/python` and `templates` directories via `importlib.resources.files("assess_cli")` (research.md §4), expose helper functions, and add the resolved `scripts/python` path to `sys.path` so the existing `assess_*.py` modules' own `assess_common` imports keep working unmodified
-- [ ] T010 [P] Implement `src/assess_cli/__init__.py`: expose `__version__` via `importlib.metadata.version("assess-cli")`
-- [ ] T011 Implement `src/assess_cli/cli.py` skeleton: top-level `argparse.ArgumentParser`, `--version`/`-V` flag, subparser registration for the 7 subcommands (bodies filled in by US3), and a `main()` entry function referenced by T008's entry point
-- [ ] T012 [P] Unit test for `_bundled.py` resource resolution in `tests/unit/python/test_bundled.py`: asserts the resolved `scripts/python` and `templates` paths exist and contain the expected files when run from a dev checkout
-- [ ] T013 Packaging test in `tests/packaging/test_build_includes_assets.py`: builds the sdist/wheel (`python -m build` or `uv build`) into a temp directory and asserts `scripts/{bash,powershell,python}/` and `templates/` are present inside the built wheel at the expected paths (data-model.md §Package Distribution)
+- [X] T004 [P] Configure `[build-system]` in `pyproject.toml`: `requires = ["hatchling", "hatch-vcs"]`, `build-backend = "hatchling.build"` (research.md §2)
+- [X] T005 [P] Configure `[project]` metadata in `pyproject.toml`: `name = "assess-cli"`, `dynamic = ["version"]`, `requires-python = ">=3.11"`, `dependencies = []`, `description`, `readme` — preserving the existing `[tool.pytest.ini_options]`/`[tool.ruff]` sections from feature 001 unchanged
+- [X] T006 Configure `[tool.hatch.version]` with `source = "vcs"` in `pyproject.toml` so `assess_cli.__version__` derives from the checked-out Git tag (research.md §3). Also added `[tool.hatch.version.raw-options] fallback_version = "0.0.0"` so building from a checkout with no tags yet (or an sdist without `.git`) doesn't hard-fail.
+- [X] T007 Configure `[tool.hatch.build.targets.wheel.force-include]` in `pyproject.toml` mapping repo-root `scripts/` → `assess_cli/scripts` and `templates/` → `assess_cli/templates`, without moving either directory (research.md §2, FR-012)
+- [X] T008 Add `[project.scripts]` entry `assess = "assess_cli.cli:main"` to `pyproject.toml`
+- [X] T009 [P] Implement `src/assess_cli/_bundled.py`: resolve the bundled `scripts/python` and `templates` directories via `importlib.resources.files("assess_cli")` (research.md §4), expose helper functions, and add the resolved `scripts/python` path to `sys.path` so the existing `assess_*.py` modules' own `assess_common` imports keep working unmodified. Discovered during implementation: a raw unbuilt checkout has no `assess_cli/scripts`/`templates` (force-include only applies at build time), so a dev-checkout fallback resolves against the repo-root directories directly instead — documented in research.md §4 addendum.
+- [X] T010 [P] Implement `src/assess_cli/__init__.py`: expose `__version__` via `importlib.metadata.version("assess-cli")`
+- [X] T011 Implement `src/assess_cli/cli.py`: top-level dispatcher, `--version`/`-V` flag, `-h`/`--help`, subcommand routing for all 7 commands, `main()` entry function referenced by T008's entry point. Implemented as hand-rolled argv splitting rather than argparse subparsers — see T022-T031 note.
+- [X] T012 [P] Unit test for `_bundled.py` resource resolution in `tests/unit/python/test_bundled.py`: asserts the resolved `scripts/python` and `templates` paths exist and contain the expected files when run from a dev checkout
+- [X] T013 Packaging test in `tests/packaging/test_build_includes_assets.py`: builds the wheel (`python -m build`) into a temp directory and asserts `scripts/{bash,powershell,python}/` and `templates/` are present inside the built wheel at the expected paths (data-model.md §Package Distribution). Verified manually with `uv build` + install into a scratch venv + full init→provider-select→define→review→stride run through the installed `assess` command.
 
 **Checkpoint**: Package builds, `assess --version` resolves correctly once installed — foundation ready for user story implementation
 
@@ -117,19 +117,21 @@ lookup that every user story depends on
 
 ### Tests for User Story 3
 
-- [ ] T022 [P] [US3] Contract test in `tests/contract/test_cli_dispatch.py`: parametrized over all 7 subcommands with representative arguments (reusing fixtures from feature 001's `tests/contract/conftest.py` where possible), asserts `assess <subcommand> [args]` produces byte-identical stdout JSON and exit code to `python scripts/python/assess_<subcommand>.py [args]` (contracts/cli-entry-point.md "Parity requirement"). MUST include, per FR-010, at least one **blocked** scenario (e.g. `assess define` with no `.assess/` present → `not_initialized`) and one **error** scenario (e.g. `assess stride` with an invalid `--finding` format) per applicable subcommand, not just success-path cases
-- [ ] T023 [P] [US3] Integration test in `tests/integration/test_cli_full_workflow.py`: runs the full init → provider-select → constitution → define → diagram → review → stride sequence entirely through `assess_cli.cli` dispatch in a scratch project, asserting the same artifacts feature 001's `test_stride_flow.py` asserts
+- [X] T022 [P] [US3] Contract test in `tests/contract/test_cli_dispatch.py`: parametrized over all 7 subcommands with representative arguments (reusing fixtures from feature 001's `tests/contract/conftest.py` where possible), asserts `assess <subcommand> [args]` produces byte-identical stdout JSON and exit code to `python scripts/python/assess_<subcommand>.py [args]` (contracts/cli-entry-point.md "Parity requirement"). Includes blocked (`not_initialized`, `elements_missing`) and error (`invalid_finding_format`) scenarios per FR-010, plus unknown-subcommand and `--version` checks. 11/11 passing.
+- [X] T023 [P] [US3] Integration test in `tests/integration/test_cli_full_workflow.py`: runs the full init → provider-select → constitution → diagram → define → review → stride sequence entirely through `python -m assess_cli.cli` dispatch in a scratch project, asserting the same artifacts feature 001's `test_stride_flow.py` asserts. Passing.
 
 ### Implementation for User Story 3
 
-- [ ] T024 [P] [US3] Implement `assess init` subcommand wiring in `src/assess_cli/cli.py`: subparser mirrors `scripts/python/assess_init.py`'s `--project-root` flag, calls its `main()` in-process
-- [ ] T025 [P] [US3] Implement `assess provider-select` subcommand wiring (`--project-root`, `--provider`)
-- [ ] T026 [P] [US3] Implement `assess constitution` subcommand wiring (`--project-root`, `--principles`, `--principles-file`, `--bump`)
-- [ ] T027 [P] [US3] Implement `assess define` subcommand wiring (`--project-root`, `--description`, repeatable `--framework`, repeatable `--open-question`, repeatable `--answer`)
-- [ ] T028 [P] [US3] Implement `assess diagram` subcommand wiring (`--project-root`, `--file`, `--type`)
-- [ ] T029 [P] [US3] Implement `assess review` subcommand wiring (`--project-root`, repeatable `--element`)
-- [ ] T030 [P] [US3] Implement `assess stride` subcommand wiring (`--project-root`, repeatable `--finding`)
-- [ ] T031 [US3] Ensure each subcommand's underlying `main()` exit code propagates as `assess`'s own process exit code (argparse subparser dispatch must not swallow or alter it)
+- [X] T024 [P] [US3] Implement `assess init` subcommand wiring in `src/assess_cli/cli.py`: subparser mirrors `scripts/python/assess_init.py`'s `--project-root` flag, calls its `main()` in-process
+- [X] T025 [P] [US3] Implement `assess provider-select` subcommand wiring (`--project-root`, `--provider`)
+- [X] T026 [P] [US3] Implement `assess constitution` subcommand wiring (`--project-root`, `--principles`, `--principles-file`, `--bump`)
+- [X] T027 [P] [US3] Implement `assess define` subcommand wiring (`--project-root`, `--description`, repeatable `--framework`, repeatable `--open-question`, repeatable `--answer`)
+- [X] T028 [P] [US3] Implement `assess diagram` subcommand wiring (`--project-root`, `--file`, `--type`)
+- [X] T029 [P] [US3] Implement `assess review` subcommand wiring (`--project-root`, repeatable `--element`)
+- [X] T030 [P] [US3] Implement `assess stride` subcommand wiring (`--project-root`, repeatable `--finding`)
+
+  **Implementation note (T024–T030 consolidated)**: rather than 7 separate argparse subparsers each redeclaring their module's flags, `cli.py` uses one generic `_MODULE_NAMES` dispatch table + `_dispatch()` that forwards `sys.argv` unchanged to each module's own `main()` (which already defines its own flags via its own `argparse.ArgumentParser`). This avoids maintaining two copies of every flag list. It also required abandoning `argparse.REMAINDER` for the top-level subcommand split — see T031.
+- [X] T031 [US3] Ensure each subcommand's underlying `main()` exit code propagates as `assess`'s own process exit code. **Bug found and fixed during implementation**: the originally planned `argparse` subparsers + `nargs=argparse.REMAINDER` approach has a long-standing Python argparse limitation where a flag immediately following the subcommand name (e.g. `assess init --project-root .`) is misrouted as "unrecognized arguments" instead of being captured — reproduced and confirmed via a real installed-CLI test. Fixed by hand-splitting `argv[0]` (subcommand) from `argv[1:]` (forwarded verbatim) instead of using argparse subparsers at the top level at all; `_dispatch()` returns each module's `main()` return value directly, and `SystemExit` from a module's own `--help`/argparse errors propagates naturally since nothing catches it.
 
 **Checkpoint**: User Story 3 fully functional and independently testable — full workflow demoable via [quickstart.md](./quickstart.md) step 3
 

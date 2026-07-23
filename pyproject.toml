@@ -1,5 +1,44 @@
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[project]
+name = "assess-cli"
+dynamic = ["version"]
+description = "CLI for Assess Kit: a skills+scripts security-assessment workflow tool"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Assess Kit contributors" }]
+dependencies = []
+
+[project.scripts]
+assess = "assess_cli.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Sh4d2e/assess-kit"
+Changelog = "https://github.com/Sh4d2e/assess-kit/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.version.raw-options]
+# Build from an sdist/tarball or shallow clone that lacks .git (or from this
+# checkout before its first tag) without hard-failing the build.
+fallback_version = "0.0.0"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/assess_cli"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"scripts" = "assess_cli/scripts"
+"templates" = "assess_cli/templates"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "scripts", "templates", "CHANGELOG.md", "README.md"]
+
 [tool.pytest.ini_options]
-testpaths = ["tests/contract", "tests/integration", "tests/unit/python"]
+testpaths = ["tests/contract", "tests/integration", "tests/unit/python", "tests/packaging"]
 python_files = ["test_*.py"]
 
 [tool.ruff]
