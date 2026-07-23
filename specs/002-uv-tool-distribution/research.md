@@ -126,6 +126,21 @@ the packaged mode).
   from feature 001, which is a different distribution channel with
   different constraints.
 
+**Implementation addendum**: `importlib.resources.files("assess_cli")`
+alone was not actually sufficient in practice. Running against a raw,
+unbuilt source checkout (`src/assess_cli/` added to `sys.path` directly,
+with no build step) resolves `assess_cli` as a real package, but
+`assess_cli/scripts` and `assess_cli/templates` don't physically exist
+there yet — those only appear once the build backend's force-include step
+has run (an installed wheel, or an editable install). `_bundled.py` now
+detects this (`assess_cli/scripts` missing under the resolved package root)
+and falls back to the repo-root `scripts/`/`templates/` directories
+directly, computed via `Path(__file__).resolve().parent.parent.parent`.
+This keeps the primary, documented resolution path
+(`importlib.resources`) correct for the real distribution channel this
+feature ships, while not requiring every local test run to go through a
+full build first.
+
 ## 5. CLI dispatch pattern
 
 **Decision**: `assess_cli.cli` uses stdlib `argparse` with subparsers, one
@@ -159,6 +174,21 @@ argument surfaces from drifting apart.
   dependency the rest of this project has deliberately avoided (Operational
   Constraints); `argparse`'s subparser support is sufficient for seven flat
   subcommands with no deeply nested command groups.
+
+**Implementation addendum**: the originally planned `argparse` subparsers +
+`nargs=argparse.REMAINDER` approach (one subparser per subcommand, each
+with a single `REMAINDER` positional to capture forwarded flags) was
+implemented and then abandoned after a real, reproduced bug: a flag
+immediately following the subcommand name (e.g. `assess init
+--project-root .`) was misrouted as "unrecognized arguments" rather than
+captured into the remainder. This is a known argparse limitation — greedy
+`REMAINDER` matching does not reliably absorb a leading `-`-prefixed token
+with no preceding positional. `cli.py` now splits `argv` by hand
+(`argv[0]` as the subcommand, `argv[1:]` forwarded verbatim) instead of
+using argparse subparsers at the top level at all, which sidesteps the bug
+entirely and turned out simpler than working around it. `argparse` is still
+used, just one level down — inside each dispatched feature-001 module,
+unchanged.
 
 ## Output
 

@@ -8,12 +8,19 @@ one commit.
 These tests create and delete their own throwaway tags on this repo's
 actual HEAD, and always uninstall the tool again in a `finally` block, so
 they don't leave global `uv tool` state or repo tags behind.
+
+`--refresh` is required on the install command: `uv`'s build cache appears
+keyed by commit SHA rather than by the requested tag, so two throwaway tags
+pointing at the same commit (as these tests' fixture always does) can
+silently reuse a stale cached build/error from a previous tag's attempt
+without it. Discovered during implementation -- see
+specs/002-uv-tool-distribution/packaging-audit.md.
 """
+import random
 import shutil
 import subprocess
 import sys
 import time
-import uuid
 from pathlib import Path
 
 import pytest
@@ -29,7 +36,11 @@ def _git(*args, cwd=REPO_ROOT):
 
 @pytest.fixture
 def throwaway_tag():
-    tag = f"vtest-{uuid.uuid4().hex[:8]}"
+    # Must be a hatch-vcs-parseable semver tag (vMAJOR.MINOR.PATCH) -- an
+    # arbitrary "vtest-<hex>" string doesn't parse as a version and fails
+    # the build. A random high patch number keeps it out of the way of any
+    # real release tag without needing a non-semver naming scheme.
+    tag = f"v0.0.{random.randint(900000, 999999)}"
     result = _git("tag", tag)
     assert result.returncode == 0, result.stderr
     yield tag
@@ -52,7 +63,7 @@ def _installed_assess_path() -> Path:
 def test_install_from_local_tag_and_report_version(throwaway_tag):
     start = time.monotonic()
     install = subprocess.run(
-        ["uv", "tool", "install", "assess-cli", "--force",
+        ["uv", "tool", "install", "assess-cli", "--force", "--refresh",
          "--from", f"git+{_repo_git_uri()}@{throwaway_tag}"],
         capture_output=True, text=True, timeout=120,
     )

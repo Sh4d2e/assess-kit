@@ -28,10 +28,15 @@ def test_bundled_templates_dir_exists_and_has_expected_content():
 
 
 def test_ensure_scripts_on_path_adds_directory_once():
-    before_count = sys.path.count(str(_bundled.bundled_scripts_python_dir()))
+    # Deliberately does not assume a clean sys.path: when this test runs as
+    # part of the full suite, an earlier test may have already triggered
+    # ensure_scripts_on_path() for this exact directory, and that mutation
+    # is process-global and persists across tests in the same pytest run.
+    # The actual invariant is idempotency -- exactly one occurrence after
+    # any number of calls -- not a delta relative to an unknown prior state.
+    scripts_dir = str(_bundled.bundled_scripts_python_dir())
     _bundled.ensure_scripts_on_path()
     _bundled.ensure_scripts_on_path()
-    after_count = sys.path.count(str(_bundled.bundled_scripts_python_dir()))
-    assert after_count == before_count + 1
+    assert sys.path.count(scripts_dir) == 1
 
     import assess_common  # noqa: F401  (proves the path insert actually works)

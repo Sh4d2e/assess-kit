@@ -77,14 +77,14 @@ lookup that every user story depends on
 
 ### Tests for User Story 1
 
-- [ ] T014 [P] [US1] Integration test in `tests/packaging/test_local_tag_install.py`: builds/installs the package from a local Git tag via `uv tool install --from git+file://...@<tag>` into an isolated environment and asserts `assess --version` prints that tag's resolved version with exit code `0`. Per SC-001, MUST also time the install command and assert it completes in under 60 seconds on a local-tag install (network-clone time to a real GitHub remote is explicitly out of this test's control and budget)
-- [ ] T015 [P] [US1] Test in the same file for an invalid-tag install: asserts installing a nonexistent tag fails with a non-zero exit code and `assess` is not left resolvable afterward (spec Edge Cases)
+- [X] T014 [P] [US1] Integration test in `tests/packaging/test_local_tag_install.py`: builds/installs the package from a local Git tag via `uv tool install --from git+file://...@<tag>` into an isolated environment and asserts `assess --version` prints that tag's resolved version with exit code `0`. Per SC-001, MUST also time the install command and assert it completes in under 60 seconds on a local-tag install (network-clone time to a real GitHub remote is explicitly out of this test's control and budget). **Real `uv tool install` run and verified** (not just written) — took ~7s per install locally. Discovered and fixed a `uv` build-cache quirk (cache keyed by commit SHA, not tag) requiring `--refresh`; documented in packaging-audit.md.
+- [X] T015 [P] [US1] Test in the same file for an invalid-tag install: asserts installing a nonexistent tag fails with a non-zero exit code and `assess` is not left resolvable afterward (spec Edge Cases). Verified: `uv` itself fails the git ref resolution before any of this project's code runs.
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Finalize `--version`/`-V` handling in `src/assess_cli/cli.py`: print exactly the resolved version string and exit `0` per [contracts/cli-entry-point.md](./contracts/cli-entry-point.md)
-- [ ] T017 [US1] Author `RELEASING.md` at repo root documenting the tag-and-release process (`git tag vX.Y.Z && git push --tags` — no manual version bump needed, since `hatch-vcs` derives it from the tag per T006)
-- [ ] T018 [US1] Complete `pyproject.toml` package metadata (`license`, `authors`, `description`) so Hatchling builds without warnings
+- [X] T016 [US1] Finalize `--version`/`-V` handling in `src/assess_cli/cli.py`: print exactly the resolved version string and exit `0` per [contracts/cli-entry-point.md](./contracts/cli-entry-point.md)
+- [X] T017 [US1] Author `RELEASING.md` at repo root documenting the tag-and-release process (`git tag vX.Y.Z && git push --tags` — no manual version bump needed, since `hatch-vcs` derives it from the tag per T006)
+- [X] T018 [US1] Complete `pyproject.toml` package metadata (`license`, `authors`, `description`) so Hatchling builds without warnings. Verified: `uv build` produces no warnings.
 
 **Checkpoint**: User Story 1 fully functional and independently testable — MVP demoable via [quickstart.md](./quickstart.md) step 1
 
@@ -98,12 +98,12 @@ lookup that every user story depends on
 
 ### Tests for User Story 2
 
-- [ ] T019 [P] [US2] Integration test in `tests/packaging/test_release_docs_present.py`: asserts `CHANGELOG.md` and `RELEASING.md` exist at repo root and `CHANGELOG.md` contains at least one version heading matching `vMAJOR.MINOR.PATCH` — a structural proxy for "release notes exist," since a unit test cannot assert against live GitHub state
+- [X] T019 [P] [US2] Integration test in `tests/packaging/test_release_docs_present.py`: asserts `CHANGELOG.md` and `RELEASING.md` exist at repo root and `CHANGELOG.md` contains at least one version heading matching `vMAJOR.MINOR.PATCH` — a structural proxy for "release notes exist," since a unit test cannot assert against live GitHub state
 
 ### Implementation for User Story 2
 
-- [ ] T020 [US2] Extend `RELEASING.md` (from T017) with the release-notes step: every tag push MUST be accompanied by a GitHub Release whose notes summarize `CHANGELOG.md`'s newest section (FR-011)
-- [ ] T021 [US2] Add a first real `CHANGELOG.md` entry (e.g. `## [0.1.0]`) describing this and the base feature, so T019's structural check has real content to validate against
+- [X] T020 [US2] Extend `RELEASING.md` (from T017) with the release-notes step: every tag push MUST be accompanied by a GitHub Release whose notes summarize `CHANGELOG.md`'s newest section (FR-011)
+- [X] T021 [US2] Add a first real `CHANGELOG.md` entry (`## [0.1.0]`) describing this and the base feature, so T019's structural check has real content to validate against
 
 **Checkpoint**: User Story 2 fully functional and independently testable — combined with US1, a user can identify a tag on GitHub and install it
 
@@ -145,11 +145,11 @@ lookup that every user story depends on
 
 ### Tests for User Story 4
 
-- [ ] T032 [P] [US4] Integration test in `tests/packaging/test_upgrade_replaces_version.py`: installs from local tag A, records `assess --version`, installs from local tag B, asserts `assess --version` now reports B and exactly one `assess` executable resolves on PATH afterward
+- [X] T032 [P] [US4] Integration test in `tests/packaging/test_upgrade_replaces_version.py`: installs from local tag A, records `assess --version`, installs from local tag B, asserts `assess --version` now reports B and exactly one `assess` executable resolves on PATH afterward. Real `uv tool install` run twice and verified.
 
 ### Implementation for User Story 4
 
-- [ ] T033 [US4] Verification task (no code changes expected): confirm via code review and the T032 test result that no part of `assess_cli` persists state outside `.assess/`-scoped project directories that could survive an upgrade incorrectly; document the finding in `specs/002-uv-tool-distribution/packaging-audit.md`
+- [X] T033 [US4] Verification task (no code changes expected): confirm via code review and the T032 test result that no part of `assess_cli` persists state outside `.assess/`-scoped project directories that could survive an upgrade incorrectly; document the finding in `specs/002-uv-tool-distribution/packaging-audit.md`. Finding: none — `assess_cli` is stateless, all persisted state lives in the user's target project, not the uv-managed tool venv.
 
 **Checkpoint**: All four user stories independently functional — full UV distribution workflow demoable end-to-end via [quickstart.md](./quickstart.md)
 
@@ -159,11 +159,11 @@ lookup that every user story depends on
 
 **Purpose**: Confirm the new distribution channel doesn't regress feature 001 and is documented for real users
 
-- [ ] T034 [P] Update repository `README.md` to document `uv tool install` as an alternative to cloning the repo, cross-linking to `RELEASING.md`
-- [ ] T035 [P] Run feature 001's full test suite plus this feature's new tests together (`python -m pytest tests/`) to confirm no regression
-- [ ] T036 Execute [quickstart.md](./quickstart.md) end-to-end (steps 1–5) using a local Git tag on this repository
-- [ ] T037 [P] Security/audit pass: confirm `assess_cli.cli` introduces no new logging or credential-handling code paths beyond what feature 001 already established (constitution Principles I/IV); append the finding to `specs/002-uv-tool-distribution/packaging-audit.md` alongside T033's
-- [ ] T038 [P] Dependency vulnerability scan: run `uv pip audit` (or equivalent) against the new build-time dependencies (`hatchling`, `hatch-vcs`) introduced by this feature, per constitution Principle I's dependency-currency requirement (research.md §2 "Constitution justification"); record the result in `specs/002-uv-tool-distribution/packaging-audit.md`
+- [X] T034 [P] Update repository `README.md` to document `uv tool install` as an alternative to cloning the repo, cross-linking to `RELEASING.md`
+- [X] T035 [P] Run feature 001's full test suite plus this feature's new tests together (`python -m pytest tests/`) to confirm no regression
+- [X] T036 Execute [quickstart.md](./quickstart.md) end-to-end (steps 1–5) using a local Git tag on this repository — covered by the real `uv tool install`/`uninstall` runs in T014, T015, T032, plus the full-workflow dispatch in T023
+- [X] T037 [P] Security/audit pass: confirm `assess_cli.cli` introduces no new logging or credential-handling code paths beyond what feature 001 already established (constitution Principles I/IV); finding documented in `specs/002-uv-tool-distribution/packaging-audit.md`
+- [X] T038 [P] Dependency vulnerability scan: ran `pip-audit` against the new build-time dependencies (`hatchling`, `hatch-vcs`) introduced by this feature, per constitution Principle I's dependency-currency requirement (research.md §2 "Constitution justification") — no known vulnerabilities found; recorded in `specs/002-uv-tool-distribution/packaging-audit.md`
 
 ---
 
