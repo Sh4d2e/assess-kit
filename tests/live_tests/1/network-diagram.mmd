@@ -1,0 +1,67 @@
+graph TD
+    subgraph Internet["Public Internet"]
+        Customer["Customer Browser / Mobile App"]
+    end
+
+    subgraph Edge["Edge (AWS)"]
+        CDN["CloudFront CDN + WAF"]
+        APIGW["API Gateway (REST, TLS 1.2+, JWT validation)"]
+    end
+
+    subgraph VPC["Private VPC (us-east-1, eu-west-1)"]
+        Auth["Auth Service (Cognito-backed)"]
+        Catalog["Catalog Service"]
+        Checkout["Checkout Service"]
+        Order["Order Service"]
+        Fulfillment["Fulfillment Worker"]
+        Profile["Customer Profile Service"]
+        Notify["Notification Service"]
+        Bus["Event Bus (EventBridge/SQS/SNS)"]
+
+        CatalogDB[("Catalog DB - Aurora Postgres")]
+        OrderDB[("Order DB - Aurora Postgres")]
+        ProfileDB[("Customer Profile DB - Aurora Postgres")]
+    end
+
+    subgraph ThirdParty["Third Parties"]
+        Stripe["Stripe (PCI-compliant payment processor)"]
+        TaxAPI["Tax Calculation API"]
+        WMS["Warehouse Management System"]
+        SES["AWS SES/SNS (email/SMS)"]
+    end
+
+    subgraph Corp["Corporate Network"]
+        VPN["Corporate VPN"]
+        Okta["Okta SSO"]
+        Admin["Admin Console"]
+        Staff["Support / Merchandising Staff"]
+    end
+
+    Customer -->|HTTPS| CDN
+    CDN --> APIGW
+    APIGW -->|mTLS| Auth
+    APIGW -->|mTLS| Catalog
+    APIGW -->|mTLS| Checkout
+    APIGW -->|mTLS| Order
+    APIGW -->|mTLS| Profile
+
+    Catalog --> CatalogDB
+    Order --> OrderDB
+    Profile --> ProfileDB
+
+    Checkout -->|payment token flow, iframe| Stripe
+    Checkout --> TaxAPI
+    Checkout --> Order
+
+    Order -->|order.placed event| Bus
+    Bus --> Fulfillment
+    Bus --> Notify
+
+    Fulfillment --> WMS
+    Notify --> SES
+
+    Staff --> VPN
+    VPN --> Okta
+    Okta --> Admin
+    Admin -->|audit-logged access| Profile
+    Admin -->|admin writes| Catalog

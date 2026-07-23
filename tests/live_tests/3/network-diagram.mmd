@@ -1,0 +1,62 @@
+graph TD
+    subgraph Vehicles["Vehicle Fleet (~85,000 units)"]
+        VTU1["Vehicle Tracking Unit (cellular LTE-M)"]
+    end
+
+    subgraph EdgeIngest["Ingestion Edge"]
+        Provisioning["Device Provisioning Service (X.509 issuance)"]
+        Broker["MQTT Broker Cluster (EMQX, 3 nodes, mTLS)"]
+    end
+
+    subgraph Streaming["Streaming / Processing Tier"]
+        Kafka["Kafka Cluster"]
+        Ingest["Ingestion/Validation Service"]
+        Alerting["Alerting Engine (Kafka Streams)"]
+        Firmware["Firmware Update Service (OTA, signed)"]
+    end
+
+    subgraph SharedData["Shared Commercial Tenant Data Plane"]
+        TSDB[("TimescaleDB - Shared Tenants")]
+    end
+
+    subgraph CMMCData["CMMC-Segregated Federal Tenant Data Plane"]
+        TSDBFed[("TimescaleDB - Federal Tenant Tablespace (isolated)")]
+        KafkaFed["Dedicated Kafka Topics (isolated)"]
+    end
+
+    subgraph AppTier["Application Tier"]
+        API["Tenant Dashboard API (GraphQL)"]
+        Auth0["Auth0 (customer JWT issuance)"]
+        Notify["Notification Service"]
+    end
+
+    subgraph ClientSide["Clients"]
+        Dashboard["Web Dashboard (React SPA)"]
+        Operator["Fleet Operator"]
+    end
+
+    subgraph ThirdParty["Third-Party / Customer Endpoints"]
+        Webhook["Customer-Configured Webhooks"]
+        SMS["SMS/Email/Push Providers"]
+    end
+
+    VTU1 -->|MQTT over TLS, device cert| Broker
+    Provisioning -.->|issues cert during factory provisioning| VTU1
+    Broker -->|validated messages| Kafka
+    Kafka --> Ingest
+    Ingest --> TSDB
+    Ingest -.->|federal tenant traffic only| KafkaFed
+    KafkaFed --> TSDBFed
+    Ingest --> Alerting
+    Alerting --> Notify
+    Notify --> Webhook
+    Notify --> SMS
+
+    Firmware -->|signed OTA update, dedicated MQTT topic| Broker
+
+    Operator --> Dashboard
+    Dashboard -->|login| Auth0
+    Auth0 -->|JWT with tenant_id claim| Dashboard
+    Dashboard --> API
+    API -->|tenant-scoped query| TSDB
+    API -.->|federal tenant, isolated path| TSDBFed

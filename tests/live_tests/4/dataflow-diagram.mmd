@@ -1,0 +1,55 @@
+flowchart TD
+    subgraph Merchant["Merchant Environment (untrusted for card data)"]
+        MerchantSite["Merchant Checkout Page"]
+        MerchantBackend["Merchant Backend"]
+    end
+
+    subgraph Public["Ledgerly Public Tier"]
+        HostedFields["Hosted-Fields iframe (Ledgerly-origin)"]
+        APIGW["Public API Gateway (Kong, TLS 1.3, HMAC-signed)"]
+        Webhooks["Webhook Dispatcher"]
+    end
+
+    subgraph NonCDE["Ledgerly Internal (outside CDE)"]
+        Fraud["Fraud Scoring Service (token-only)"]
+        Ledger[("Ledger Service - append-only")]
+        Settlement["Settlement Batch Service"]
+        Underwriting["Merchant Dashboard / Underwriting Service"]
+        OpsConsole["Internal Ops Console (FIDO2 MFA, session-recorded)"]
+        KYBStore[("KYB Document Store - encrypted S3")]
+    end
+
+    subgraph CDE["Cardholder Data Environment (network-isolated)"]
+        Tokenization["Tokenization Service (only PAN-touching component)"]
+        CardConnector["Card Network Connector"]
+        HSM[("AWS CloudHSM - FIPS 140-2 L3")]
+    end
+
+    subgraph External["External Networks"]
+        CardNetworks["Card Networks (Visa/Mastercard)"]
+        BankingPartner["Banking-as-a-Service Settlement Partner"]
+    end
+
+    MerchantSite -->|renders| HostedFields
+    HostedFields -->|raw PAN, direct post, TLS| Tokenization
+    Tokenization -->|opaque token| HostedFields
+    HostedFields -->|token only| MerchantSite
+
+    MerchantBackend -->|charge request with token| APIGW
+    APIGW -->|token + metadata| Fraud
+    Fraud -->|approve/deny| APIGW
+    APIGW -->|token| CardConnector
+    CardConnector -.->|just-in-time PAN lookup| Tokenization
+    Tokenization -.->|encrypt/decrypt PAN| HSM
+    CardConnector -->|authorization request| CardNetworks
+    CardNetworks -->|response| CardConnector
+    CardConnector --> Ledger
+    Ledger --> Webhooks
+    Webhooks -->|signed webhook| MerchantBackend
+
+    Settlement -->|read captured entries| Ledger
+    Settlement -->|ACH payout, token-based| BankingPartner
+    Settlement --> Ledger
+
+    Underwriting --> KYBStore
+    OpsConsole -->|token-scoped queries only| Ledger

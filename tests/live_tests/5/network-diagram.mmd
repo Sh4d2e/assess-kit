@@ -1,0 +1,75 @@
+graph TD
+    subgraph CustomerApp["Prism Customer's Application"]
+        EndUser["End User"]
+        SDK["Client SDK (JS/iOS/Android, write-only key)"]
+    end
+
+    subgraph K8s["Prism Kubernetes Cluster"]
+        ALB["AWS ALB"]
+        Ingestion["Ingestion API (Go, autoscaled)"]
+        Flink["Stream Processing (Flink)"]
+        QueryAPI["Query API (GraphQL, Node.js)"]
+        DeleteSvc["Data Deletion Service"]
+        ExportJob["Customer Data Export Job"]
+        AdminTool["Internal Admin Tool (no public ingress)"]
+    end
+
+    subgraph Streaming["Managed Streaming"]
+        Kafka["Kafka (MSK) - raw-events topic, partitioned by tenant_id"]
+        DLQ["Dead-Letter Topic"]
+    end
+
+    subgraph DataStores["Data Stores"]
+        ClickHouse[("ClickHouse Cluster - shared, row-policy tenant isolation")]
+        S3Lake[("S3 Data Lake - Parquet, partitioned by tenant/date")]
+        Athena["Athena (cold-path queries)"]
+    end
+
+    subgraph Auth["Auth"]
+        SSO["Customer SSO (SAML, enterprise tier)"]
+        PasswordAuth["Email/Password Auth"]
+    end
+
+    subgraph Secrets["Secrets"]
+        SecretsMgr["AWS Secrets Manager (IRSA, no static keys)"]
+    end
+
+    subgraph CustomerOwned["Customer-Owned Infrastructure"]
+        CustomerS3["Customer S3 Bucket (cross-account IAM role)"]
+        Snowflake["Customer Snowflake Instance"]
+    end
+
+    subgraph PrismUsers["Prism Customer Users"]
+        Analyst["Customer Analyst"]
+        Dashboard["Dashboard UI (React SPA)"]
+    end
+
+    subgraph Support["Prism Support"]
+        SupportEng["Support Engineer (with open ticket)"]
+    end
+
+    EndUser --> SDK
+    SDK -->|write-key validated| ALB
+    ALB --> Ingestion
+    Ingestion -->|valid events| Kafka
+    Ingestion -.->|malformed events| DLQ
+    Kafka --> Flink
+    Flink --> ClickHouse
+    Flink --> S3Lake
+    S3Lake --> Athena
+
+    Analyst --> Dashboard
+    Dashboard -->|SSO or password| SSO
+    Dashboard -->|SSO or password| PasswordAuth
+    Dashboard --> QueryAPI
+    QueryAPI -->|row-policy scoped to tenant_id| ClickHouse
+
+    DeleteSvc -->|tombstone rows| ClickHouse
+    DeleteSvc -->|async rewrite job, 30-day SLA| S3Lake
+
+    ExportJob -->|assumes cross-account role| CustomerS3
+    ExportJob -->|stored credentials| Snowflake
+    ExportJob -.->|reads secrets via IRSA| SecretsMgr
+
+    SupportEng --> AdminTool
+    AdminTool -->|single-tenant scoped query| ClickHouse

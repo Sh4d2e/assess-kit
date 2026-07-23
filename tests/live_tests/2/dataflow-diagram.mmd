@@ -1,0 +1,60 @@
+flowchart LR
+    subgraph External["External Clinical Systems"]
+        Lab["Lab Analyzers"]
+        Pharmacy["Pharmacy Dispensing"]
+        PACS["Radiology PACS"]
+        Clinics["Affiliated Clinic EHRs"]
+    end
+
+    subgraph OnPrem["Meridian Hospital On-Prem Network"]
+        Mirth["HL7v2 Interface Engine (Mirth Connect)"]
+        Batch["Batch Ingestion Job (every 5 min)"]
+        Core["PRS Core (Java Monolith on WebLogic)"]
+        Oracle[("Oracle RAC - Primary Clinical DB")]
+        ETL["Nightly ETL / De-identification Job"]
+        Warehouse[("Reporting Data Warehouse - SQL Server")]
+        Fax["Fax Gateway (RightFax)"]
+        FileShare[("Fax PDF File Share - 30 day retention")]
+        Citrix["Citrix VDI"]
+        Workstation["Hospital Clinical Workstations"]
+    end
+
+    subgraph DR["Co-located DR Site"]
+        RMAN["Oracle RMAN Backup Replica"]
+    end
+
+    subgraph Cloud["Cloud / Public-Facing"]
+        FHIRGW["FHIR API Gateway (Node.js, SMART-on-FHIR)"]
+        Portal["Patient Portal (Web)"]
+        MobileApp["Patient Mobile App"]
+        Telehealth["Contracted Telehealth Vendors"]
+    end
+
+    subgraph ExternalClinic["Referring Clinic (fax recipient)"]
+        ClinicFax["Clinic Fax Machine"]
+    end
+
+    Lab -->|HL7v2 ORU| Mirth
+    Pharmacy -->|HL7v2 DFT| Mirth
+    PACS -->|HL7v2 ORU| Mirth
+    Clinics -->|HL7v2 ADT| Mirth
+    Mirth --> Batch
+    Batch -->|write| Oracle
+
+    Workstation -->|direct login| Core
+    Citrix -->|remote physician access| Core
+    Core <-->|read/write| Oracle
+
+    Oracle -->|nightly extract| ETL
+    ETL -->|de-identified data| Warehouse
+
+    Oracle -.->|read replica, subset of tables| FHIRGW
+    MobileApp -->|OAuth2 SMART-on-FHIR| FHIRGW
+    Portal --> FHIRGW
+    Telehealth --> FHIRGW
+
+    Core -->|discharge summary| Fax
+    Fax -->|PSTN fax, unencrypted| ClinicFax
+    Fax --> FileShare
+
+    Oracle -.->|nightly RMAN backup over site-to-site VPN| RMAN
